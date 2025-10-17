@@ -1,0 +1,10 @@
+click
+h11
+httptools
+uvloop
+websockets
+
+# Testing
+pytest
+pytest-cov
+requests

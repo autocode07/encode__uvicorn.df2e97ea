@@ -29,7 +29,7 @@ STATUS_PHRASES = {
 DEFAULT_HEADERS = _get_default_headers()
 
 
-class H11Protocol(asyncio.Protocol):
+class H11Protocol():
     def __init__(self, app, loop=None, state=None, logger=None):
         self.app = app
         self.loop = loop or asyncio.get_event_loop()

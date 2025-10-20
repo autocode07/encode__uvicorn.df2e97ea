@@ -189,35 +189,6 @@ class RequestResponseCycle:
         self.chunked_encoding = None
         self.expected_content_length = 0
 
-    # ASGI exception wrapper
-    async def run_asgi(self, app):
-        try:
-            asgi = app(self.scope)
-            result = await asgi(self.receive, self.send)
-        except:
-            msg = "Exception in ASGI application\n%s"
-            traceback_text = "".join(traceback.format_exc())
-            self.protocol.logger.error(msg, traceback_text)
-            if not self.response_started:
-                await self.send_500_response()
-            else:
-                self.protocol.transport.close()
-        else:
-            if not self.response_started:
-                msg = "ASGI callable returned without starting response."
-                self.protocol.logger.error(msg)
-                await self.send_500_response()
-            elif not self.response_complete:
-                msg = "ASGI callable returned without completing response."
-                self.protocol.logger.error(msg)
-                self.protocol.transport.close()
-            elif result is not None:
-                msg = "ASGI callable should return None, but returned '%s'."
-                self.protocol.logger.error(msg, result)
-                self.protocol.transport.close()
-        finally:
-            self.protocol.state["total_requests"] += 1
-
     async def send_500_response(self):
         await self.send(
             {

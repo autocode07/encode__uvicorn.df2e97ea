@@ -10,9 +10,11 @@ import h11
 
 
 def _get_default_headers():
-    current_time = time.time()
-    current_date = formatdate(current_time, usegmt=True).encode()
-    return [["server", "uvicorn"], ["date", current_date]]
+    """TODO: Implement this function"""
+    return [
+        (b"date", formatdate(time.time(), usegmt=True).encode()),
+        (b"server", b"uvicorn"),
+    ]
 
 
 def _get_status_phrase(status_code):

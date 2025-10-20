@@ -86,51 +86,6 @@ class H11Protocol(asyncio.Protocol):
     def eof_received(self):
         pass
 
-    def data_received(self, data):
-        self.conn.receive_data(data)
-        while True:
-            event = self.conn.next_event()
-            event_type = type(event)
-
-            if event_type is h11.NEED_DATA:
-                break
-
-            elif event_type is h11.PAUSED:
-                self.pause_reading()
-                break
-
-            elif event_type is h11.Request:
-                path, _, query_string = event.target.partition(b"?")
-                scope = {
-                    "type": "http",
-                    "http_version": event.http_version.decode("ascii"),
-                    "server": self.server,
-                    "client": self.client,
-                    "scheme": self.scheme,
-                    "method": event.method.decode("ascii"),
-                    "path": unquote(path.decode("ascii")),
-                    "query_string": query_string,
-                    "headers": event.headers,
-                }
-                self.cycle = RequestResponseCycle(scope, self)
-                self.loop.create_task(self.cycle.run_asgi(self.app))
-
-            elif event_type is h11.Data:
-                if self.conn.our_state is h11.DONE:
-                    continue
-                self.cycle.body += event.data
-                self.pause_reading()
-                self.client_event.set()
-
-            elif event_type is h11.EndOfMessage:
-                if self.conn.our_state is h11.DONE:
-                    self.resume_reading()
-                    self.conn.start_next_cycle()
-                    continue
-                self.cycle.more_body = False
-                self.pause_reading()
-                self.client_event.set()
-
     # Flow control
     def pause_reading(self):
         if self.readable:

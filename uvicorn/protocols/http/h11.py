@@ -30,6 +30,19 @@ DEFAULT_HEADERS = _get_default_headers()
 
 
 class H11Protocol(asyncio.Protocol):
+
+    def eof_received(self):
+        pass
+
+    def resume_reading(self):
+        if not self.readable:
+            self.readable = True
+            self.transport.resume_reading()
+
+    def pause_writing(self):
+        if self.writable:
+            self.writable = False
+            self.writable_event.clear()
     def __init__(self, app, loop=None, state=None, logger=None):
         self.app = app
         self.loop = loop or asyncio.get_event_loop()
@@ -53,38 +66,6 @@ class H11Protocol(asyncio.Protocol):
         self.writable = True
         self.writable_event = asyncio.Event()
         self.writable_event.set()
-
-    @classmethod
-    def tick(cls):
-        global DEFAULT_HEADERS
-        DEFAULT_HEADERS = _get_default_headers()
-
-    # Protocol interface
-    def connection_made(self, transport):
-        self.transport = transport
-        self.server = transport.get_extra_info("sockname")
-        self.client = transport.get_extra_info("peername")
-        self.scheme = "https" if transport.get_extra_info("sslcontext") else "http"
-        if self.access_logs:
-            self.logger.debug("%s - Connected", self.server[0])
-
-    def connection_lost(self, exc):
-        if self.access_logs:
-            self.logger.debug("%s - Disconnected", self.server[0])
-
-        if self.cycle and not self.cycle.response_complete:
-            self.cycle.disconnected = True
-        if self.conn.our_state != h11.ERROR:
-            event = h11.ConnectionClosed()
-            try:
-                self.conn.send(event)
-            except h11.LocalProtocolError:
-                # Premature client disconnect
-                pass
-        self.client_event.set()
-
-    def eof_received(self):
-        pass
 
     def data_received(self, data):
         self.conn.receive_data(data)
@@ -131,26 +112,45 @@ class H11Protocol(asyncio.Protocol):
                 self.pause_reading()
                 self.client_event.set()
 
+    def resume_writing(self):
+        if not self.writable:
+            self.writable = True
+            self.writable_event.set()
+
+    @classmethod
+    def tick(cls):
+        global DEFAULT_HEADERS
+        DEFAULT_HEADERS = _get_default_headers()
+
+    def connection_lost(self, exc):
+        if self.access_logs:
+            self.logger.debug("%s - Disconnected", self.server[0])
+
+        if self.cycle and not self.cycle.response_complete:
+            self.cycle.disconnected = True
+        if self.conn.our_state != h11.ERROR:
+            event = h11.ConnectionClosed()
+            try:
+                self.conn.send(event)
+            except h11.LocalProtocolError:
+                # Premature client disconnect
+                pass
+        self.client_event.set()
+
+    # Protocol interface
+    def connection_made(self, transport):
+        self.transport = transport
+        self.server = transport.get_extra_info("sockname")
+        self.client = transport.get_extra_info("peername")
+        self.scheme = "https" if transport.get_extra_info("sslcontext") else "http"
+        if self.access_logs:
+            self.logger.debug("%s - Connected", self.server[0])
+
     # Flow control
     def pause_reading(self):
         if self.readable:
             self.readable = False
             self.transport.pause_reading()
-
-    def resume_reading(self):
-        if not self.readable:
-            self.readable = True
-            self.transport.resume_reading()
-
-    def pause_writing(self):
-        if self.writable:
-            self.writable = False
-            self.writable_event.clear()
-
-    def resume_writing(self):
-        if not self.writable:
-            self.writable = True
-            self.writable_event.set()
 
 
 class RequestResponseCycle:

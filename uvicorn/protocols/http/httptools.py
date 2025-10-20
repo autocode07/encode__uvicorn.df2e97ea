@@ -39,31 +39,9 @@ class HttpToolsProtocol(asyncio.Protocol):
         'readable', 'writable', 'writable_event'
     )
 
-    def __init__(self, app, loop=None, state=None, logger=None):
-        self.app = app
-        self.loop = loop or asyncio.get_event_loop()
-        self.state = {"total_requests": 0} if state is None else state
-        self.logger = logger or logging.getLogger()
-        self.access_logs = self.logger.level >= logging.INFO
-        self.parser = httptools.HttpRequestParser(self)
-
-        # Per-connection state
-        self.transport = None
-        self.server = None
-        self.client = None
-        self.scheme = None
-
-        # Per-request state
-        self.scope = None
-        self.headers = None
-        self.cycle = None
-        self.client_event = asyncio.Event()
-
-        # Flow control
-        self.readable = True
-        self.writable = True
-        self.writable_event = asyncio.Event()
-        self.writable_event.set()
+    def __init__(self, app, loop, state, logger):
+        """TODO: Implement this function"""
+        pass
 
     @classmethod
     def tick(cls):
